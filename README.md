@@ -79,23 +79,29 @@ Sync Selection.
 ## Sources
 
 The skills, agents, instructions and prompts are not written into this extension. They
-live in four open-source repositories, and a project installs the ones it
+live in five open-source repositories, and a project installs the ones it
 selects, pinned to a revision:
 
 | Source id | Repository | Licence | What it provides |
 |---|---|---|---|
 | `template` | [I-Synergy/AI](https://github.com/I-Synergy/AI) | MIT | The skill, agent, instruction, prompt, plugin and hook catalog this extension is built around, plus the resolver (`.ai/scripts/`), vocabulary (`.ai/catalog/`) and schemas that the `tooling/` snapshot vendors |
+| `i-synergy-framework` | [I-Synergy/I-Synergy.Framework](https://github.com/I-Synergy/I-Synergy.Framework) | MIT | The `isynergy-framework-*` skills for the framework's libraries, from that repository's `skills/` folder. Ranks directly after `template` |
 | `awesome-copilot` | [github/awesome-copilot](https://github.com/github/awesome-copilot) | MIT | Community-contributed instructions, agents, skills and configurations for GitHub Copilot, offered as a built-in third-party source |
 | `aspire-skills` | [microsoft/aspire-skills](https://github.com/microsoft/aspire-skills) | MIT | Official Aspire skills for initializing, wiring, orchestrating, monitoring and deploying distributed apps |
 | `dotnet-maui` | [dotnet/maui-labs](https://github.com/dotnet/maui-labs) | MIT | MAUI app, desktop-backend and native-binding skills from that repository's `dotnet-maui` plugin, plus its agents and instructions |
 | `dotnet-maui-tooling` | [dotnet/maui-labs](https://github.com/dotnet/maui-labs) | MIT | DevFlow, workload and binding-tooling skills from that repository's `dotnet-maui-tooling` plugin |
 
-Setup writes all five sources into `.ai/ai.json`, so the origin of every item is
+Setup writes all six sources into `.ai/ai.json`, so the origin of every item is
 reviewable in a diff:
 
 ```jsonc
 "sources": {
   "template":   { "repo": "I-Synergy/AI",           "ref": "main", "resolve": "remote" },
+  "i-synergy-framework": { "repo": "I-Synergy/I-Synergy.Framework", "ref": "main", "resolve": "remote", "license": "MIT",
+                   "paths": {
+                     "skill": ["skills"],
+                     "agent": [], "instruction": [], "prompt": [], "plugin": [], "hook": []
+                   } },
   "aspire-skills": { "repo": "microsoft/aspire-skills", "ref": "main", "resolve": "remote", "license": "MIT" },
   "awesome-copilot": { "repo": "github/awesome-copilot", "ref": "main", "resolve": "remote", "license": "MIT" },
   "dotnet-maui": { "repo": "dotnet/maui-labs", "ref": "main", "resolve": "remote", "license": "MIT",
@@ -294,9 +300,9 @@ synthetic index varied by run (560–1,387 ms), so the index speedup is reported
   removed; the same setup can be re-run from Settings. On an existing project, setup also
   adds any newly offered third-party source to `.ai/ai.json`, leaving the
   selection untouched.
-- The .NET 10+ runtime and `dotnet` on `PATH`. The sidecar itself ships
-  inside the VSIX as a framework-dependent IL build (`dist/core`) targeting `net10.0`;
-  `RollForward=LatestMajor` lets the same build run on the .NET 11 runtime.
+- The .NET 11+ runtime and `dotnet` on `PATH`. The sidecar itself ships
+  inside the VSIX as a framework-dependent IL build (`dist/core`) targeting `net11.0`;
+  `RollForward=LatestMajor` lets the same build run on newer major runtimes.
 
 For updates to be meaningful, the source must resolve remotely:
 

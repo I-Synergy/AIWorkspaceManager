@@ -10,7 +10,7 @@ namespace AiWorkspaceManager.Core.Workspace;
 public static class BuiltinSources
 {
     public static IReadOnlyList<string> Order { get; } =
-        ["aspire-skills", "awesome-copilot", "dotnet-maui", "dotnet-maui-tooling"];
+        ["i-synergy-framework", "aspire-skills", "awesome-copilot", "dotnet-maui", "dotnet-maui-tooling"];
 
     public static int IndexOf(string name)
     {
@@ -21,6 +21,14 @@ public static class BuiltinSources
     /// <summary>A fresh entry for one built-in source, or null for an unknown name.</summary>
     public static JsonObject? Create(string name) => name switch
     {
+        "i-synergy-framework" => Remote(
+            "I-Synergy/I-Synergy.Framework",
+            ("skill", ["skills"]),
+            ("agent", []),
+            ("instruction", []),
+            ("prompt", []),
+            ("plugin", []),
+            ("hook", [])),
         "aspire-skills" => Remote(
             "microsoft/aspire-skills",
             ("skill", null)),

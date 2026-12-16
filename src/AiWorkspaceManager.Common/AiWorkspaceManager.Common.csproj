@@ -2,7 +2,7 @@
 
   <!-- Shared constants, ids and path helpers. No logic that a domain project owns. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>AiWorkspaceManager.Common</RootNamespace>
   </PropertyGroup>
 
