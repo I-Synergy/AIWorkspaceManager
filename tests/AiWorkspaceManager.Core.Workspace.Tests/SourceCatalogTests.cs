@@ -24,8 +24,12 @@ public sealed class SourceCatalogTests
     public void BuiltinSources_HaveTheirDeclaredRepositoriesAndNestedPaths()
     {
         CollectionAssert.AreEqual(
-            new[] { "aspire-skills", "awesome-copilot", "dotnet-maui", "dotnet-maui-tooling" },
+            new[] { "i-synergy-framework", "aspire-skills", "awesome-copilot", "dotnet-maui", "dotnet-maui-tooling" },
             BuiltinSources.Order.ToArray());
+
+        var framework = BuiltinSources.Create("i-synergy-framework")!;
+        Assert.AreEqual("I-Synergy/I-Synergy.Framework", framework["repo"]!.GetValue<string>());
+        Assert.AreEqual("skills", framework["paths"]!["skill"]![0]!.GetValue<string>());
 
         var aspire = BuiltinSources.Create("aspire-skills")!;
         Assert.AreEqual("microsoft/aspire-skills", aspire["repo"]!.GetValue<string>());

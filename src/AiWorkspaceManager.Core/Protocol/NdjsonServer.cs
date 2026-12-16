@@ -159,7 +159,7 @@ public sealed class NdjsonServer : IDisposable
         }
         catch (Exception ex)
         {
-            await error.WriteLineAsync($"request {request.Id} ({request.Method}) failed: {ex}")
+            await error.WriteLineAsync($"request {request.Id} ({request.Method}) failed: {ex}", CancellationToken.None)
                 .ConfigureAwait(false);
             await WriteErrorAsync(request.Id, RpcErrorCodes.InternalError, ex.Message, cancellationToken)
                 .ConfigureAwait(false);
