@@ -81,19 +81,31 @@ public sealed class PlatformMirrorServiceTests
 
     [TestMethod]
     [TestCategory("Unit")]
-    public void Sync_ReportsAConflictInsteadOfDeletingRealFiles()
+    public void Sync_ReportsAConflictInsteadOfDeletingRealInstructionFiles()
+    {
+        var (temp, paths, service) = Scenario("copilot");
+        using var scope = temp;
+        temp.Write("project/.ai/instructions/csharp.instructions.md", "# C#\n");
+        temp.Write("project/.github/instructions/mine.instructions.md", "mine\n");
+
+        var report = service.Sync(ManifestDocument.Load(paths.ManifestPath)!);
+
+        CollectionAssert.Contains(report.Conflicts.ToArray(), ".github/instructions");
+        Assert.AreEqual("mine\n", ProjectFile(paths, ".github/instructions/mine.instructions.md"));
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public void Sync_ReportsAConflictInsteadOfReplacingAFileAtAFolderPath()
     {
         var (temp, paths, service) = Scenario("claude");
         using var scope = temp;
-        var target = Path.Combine(paths.Root, ".claude", "skills");
-        temp.Write("project/.claude/skills/alpha/SKILL.md", "---\nname: alpha\n---\n");
-        var manifest = ManifestDocument.Load(paths.ManifestPath)!;
+        temp.Write("project/.claude/skills", "owner\n");
 
-        var report = service.Sync(manifest);
+        var report = service.Sync(ManifestDocument.Load(paths.ManifestPath)!);
 
         CollectionAssert.Contains(report.Conflicts.ToArray(), ".claude/skills");
-        Assert.IsFalse(PathOps.IsLink(target));
-        Assert.IsTrue(File.Exists(Path.Combine(target, "alpha", "SKILL.md")));
+        Assert.AreEqual("owner\n", ProjectFile(paths, ".claude/skills"));
     }
 
     [TestMethod]

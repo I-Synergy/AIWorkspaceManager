@@ -18,6 +18,10 @@ public sealed class WorkspaceSetupService
 
     private const string ClaudeSettingsFile = "settings.json";
 
+    private const string GitignoreHeader = "# AI Workspace Manager: resolver cache and platform links";
+    private const string LinkedItemsStart = "# AI Workspace Manager: items linked next to your own (generated)";
+    private const string LinkedItemsEnd = "# AI Workspace Manager: end of linked items";
+
     public static readonly IReadOnlyList<string> TemplateDirectories =
         ["analysis", "checklists", "completed", "patterns", "plans", "progress", "project", "reference"];
 
@@ -546,43 +550,127 @@ public sealed class WorkspaceSetupService
         recorded[destination] = ToolingEntry(destination, ContentHash.FileSha(target), origin);
     }
 
-    /// <summary>Ignore resolver state and the platform links; existing lines are kept.</summary>
+    /// <summary>
+    /// Ignore resolver state and the platform links. A client folder that holds its owner's files is never
+    /// ignored as a whole: only the items linked into it are listed, so run this after the platform mirror.
+    /// Other lines are kept.
+    /// </summary>
     public string EnsureGitignore()
     {
         var path = Path.Combine(Paths.Root, ".gitignore");
-        var text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        var original = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        var mixed = PlatformMirrorService.ItemFolders
+            .Where(folder => ItemLinker.IsMixed(Paths.Root, folder.Target))
+            .ToList();
+        var folderEntries = mixed.Select(folder => folder.Target).ToHashSet(StringComparer.Ordinal);
+        var linked = mixed
+            .SelectMany(folder => ItemLinker.ManagedNames(Paths.Root, folder.Source, folder.Target)
+                .Select(name => $"{folder.Target}/{EscapeIgnorePattern(name)}"))
+            .ToList();
+
+        var text = RemoveManagedFolderEntries(original, folderEntries);
+        text = ReplaceLinkedItems(text, linked);
+
         var present = text.Split('\n')
             .Select(line => line.Trim())
             .Where(line => line.Length > 0 && !line.StartsWith('#'))
             .Select(line => line.TrimEnd('/'))
             .ToHashSet(StringComparer.Ordinal);
-        var missing = GitignoreEntries.Where(entry => !present.Contains(entry.TrimEnd('/'))).ToList();
-        if (missing.Count == 0)
+        var missing = GitignoreEntries
+            .Where(entry => !present.Contains(entry.TrimEnd('/')) && !folderEntries.Contains(entry.TrimEnd('/')))
+            .ToList();
+        if (missing.Count > 0)
+        {
+            text = AppendBlock(text, [GitignoreHeader, .. missing]);
+        }
+
+        if (text == original)
         {
             return "kept";
         }
 
-        var block = "# AI Workspace Manager: resolver cache and platform links\n"
-            + string.Join("\n", missing) + "\n";
-        if (text.Length == 0)
-        {
-            File.WriteAllText(path, block);
-            return "created";
-        }
-
-        if (!text.EndsWith('\n'))
-        {
-            text += "\n";
-        }
-
-        if (!text.EndsWith("\n\n", StringComparison.Ordinal))
-        {
-            text += "\n";
-        }
-
-        File.WriteAllText(path, text + block);
-        return "updated";
+        File.WriteAllText(path, text);
+        return original.Length == 0 ? "created" : "updated";
     }
+
+    /// <summary>Drop whole-folder entries from the Manager's own blocks; the same line elsewhere is the owner's.</summary>
+    private static string RemoveManagedFolderEntries(string text, HashSet<string> folders)
+    {
+        if (folders.Count == 0)
+        {
+            return text;
+        }
+
+        var kept = new List<string>();
+        var managed = false;
+        foreach (var line in text.Split('\n'))
+        {
+            var entry = line.Trim();
+            if (entry == GitignoreHeader)
+            {
+                managed = true;
+            }
+            else if (entry.Length == 0 || entry.StartsWith('#'))
+            {
+                managed = false;
+            }
+            else if (managed && folders.Contains(entry.TrimEnd('/')))
+            {
+                continue;
+            }
+
+            kept.Add(line);
+        }
+
+        return string.Join('\n', kept);
+    }
+
+    /// <summary>Rewrite the generated list of items linked into mixed client folders, in place.</summary>
+    private static string ReplaceLinkedItems(string text, List<string> linked)
+    {
+        var lines = text.Split('\n').ToList();
+        var start = lines.FindIndex(line => line.Trim() == LinkedItemsStart);
+        var end = start < 0 ? -1 : lines.FindIndex(start, line => line.Trim() == LinkedItemsEnd);
+        if (end < 0)
+        {
+            return linked.Count == 0 ? text : AppendBlock(text, [LinkedItemsStart, .. linked, LinkedItemsEnd]);
+        }
+
+        var carriage = text.Contains("\r\n", StringComparison.Ordinal) ? "\r" : string.Empty;
+        lines.RemoveRange(start, end - start + 1);
+        if (linked.Count > 0)
+        {
+            string[] block = [LinkedItemsStart, .. linked, LinkedItemsEnd];
+            lines.InsertRange(start, block.Select(line => line + carriage));
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>Append lines as a block of their own, keeping the file's line endings.</summary>
+    private static string AppendBlock(string text, IReadOnlyList<string> block)
+    {
+        var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        if (text.Length > 0)
+        {
+            if (!text.EndsWith('\n'))
+            {
+                text += newline;
+            }
+
+            if (!text.EndsWith(newline + newline, StringComparison.Ordinal))
+            {
+                text += newline;
+            }
+        }
+
+        return text + string.Join(newline, block) + newline;
+    }
+
+    private static string EscapeIgnorePattern(string name) =>
+        string.Concat(name.Select(character => character is '*' or '?' or '[' or '\\' or ' '
+            ? "\\" + character
+            : character.ToString()));
 
     public static string ToolingDestination(string relative) =>
         relative.StartsWith("catalog/", StringComparison.Ordinal) ? ".ai/" + relative : relative;
