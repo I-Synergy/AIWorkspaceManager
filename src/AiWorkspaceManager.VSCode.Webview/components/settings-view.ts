@@ -242,8 +242,9 @@ export class SettingsView extends LitElement {
         <h2>Clients</h2>
         <p>
           Each client gets platform folders linked to the same <code>.ai/</code> content.
+          A skills or agents folder that already holds your own files gets one link per item next to them.
           Disabling a client removes only its links and its generated rules or Copilot instructions;
-          real directories and <code>.github/workflows</code> are never touched. A missing
+          your own files and <code>.github/workflows</code> are never touched. A missing
           <code>clients</code> field keeps every client for older projects. Hook items are linked
           per file into <code>.github/hooks/</code> when Copilot is enabled.
         </p>

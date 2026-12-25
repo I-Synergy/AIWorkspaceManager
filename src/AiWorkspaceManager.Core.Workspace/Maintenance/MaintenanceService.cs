@@ -62,7 +62,6 @@ public sealed class MaintenanceService
         var scaffold = existing is null
             ? setup.InstallScaffold(sourceRoot)
             : new FileCopySummary([], []);
-        var gitignore = setup.EnsureGitignore();
         var readme = new ProjectInfoService(queries.Paths).EnsureReadme();
         if (SourceCatalog.IsRemote(SourceCatalog.EntryNamed(manifest, ResolverDefaults.TemplateSource))
             && !File.Exists(queries.Paths.ProjectInfoPath))
@@ -72,6 +71,8 @@ public sealed class MaintenanceService
         }
 
         var mirror = new PlatformMirrorService(queries.Paths).Sync(manifest);
+        // After the mirror: the entries depend on which client folders hold the owner's files.
+        var gitignore = setup.EnsureGitignore();
         var instructions = new InstructionDocumentService(queries).Update(manifest.Root);
 
         var selected = ResolverDefaults.Kinds.Sum(kind => manifest.GetStringArray(ResolverDefaults.ManifestKeys[kind]).Count);

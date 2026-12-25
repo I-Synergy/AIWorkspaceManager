@@ -5,7 +5,8 @@ using AiWorkspaceManager.Core.Catalog;
 namespace AiWorkspaceManager.Core.Workspace;
 
 /// <summary>
-/// Folder-level links from <c>.ai/skills|agents|instructions</c> into each selected client's folders, the
+/// Folder-level links from <c>.ai/skills|agents|instructions</c> into each selected client's folders (one link
+/// per item when a client's skills or agents folder already holds its owner's files, see <see cref="ItemLinker"/>), the
 /// Claude rules generated from <c>.ai/instructions/</c> (see <see cref="ClaudeRuleMirror"/>), and a per-file
 /// link for every hook item that Copilot reads from <c>.github/hooks/</c>. Prompts are linked only while
 /// <c>.ai/prompts/</c> holds files; otherwise their links are retired. Retired adapters are removed when they
@@ -42,11 +43,31 @@ public sealed class PlatformMirrorService
     private const string CopilotHookTargetRelative = ".github/hooks";
 
     private readonly WorkspacePaths paths;
+    private readonly ItemLinker items;
 
     public PlatformMirrorService(WorkspacePaths paths)
+        : this(paths, CreateItemFileLink)
+    {
+    }
+
+    internal PlatformMirrorService(WorkspacePaths paths, Func<string, string, bool> createFileLink)
     {
         this.paths = paths;
+        items = new ItemLinker(paths.Root, createFileLink);
     }
+
+    /// <summary>
+    /// A file item such as an agent. Windows needs the fallback chain (symlink, hardlink, copy); elsewhere a
+    /// relative symlink, which survives moving the repository, works.
+    /// </summary>
+    private static bool CreateItemFileLink(string target, string source) =>
+        HostPlatform.IsWindows ? CreateFileLink(target, source) : Materializer.CreateLink(target, source);
+
+    /// <summary>The client folders that are linked per item when they hold their owner's files.</summary>
+    internal static IEnumerable<(string Source, string Target)> ItemFolders =>
+        Links.Where(link => IsItemSource(link.Source)).Select(link => (link.Source, link.Target));
+
+    private static bool IsItemSource(string sourceRelative) => sourceRelative is ".ai/skills" or ".ai/agents";
 
     public MirrorReport Sync(ManifestDocument manifest, bool dryRun = false)
     {
@@ -62,9 +83,29 @@ public sealed class PlatformMirrorService
 
         var changed = 0;
         var conflicts = new List<string>();
+        var itemConflicts = new List<string>();
         var promptsPresent = PromptsPresent();
         foreach (var (client, sourceRelative, targetRelative) in Links)
         {
+            if (IsItemSource(sourceRelative) && ItemLinker.IsMixed(paths.Root, targetRelative))
+            {
+                var enabled = clients.Contains(client);
+                changed += items.Sync(
+                    sourceRelative,
+                    targetRelative,
+                    enabled,
+                    enabled ? "no longer in .ai/" : $"{client} disabled",
+                    dryRun,
+                    lines,
+                    itemConflicts);
+                continue;
+            }
+
+            if (IsItemSource(sourceRelative) && !dryRun)
+            {
+                items.Forget(targetRelative);
+            }
+
             if (clients.Contains(client) && (sourceRelative != PromptSource || promptsPresent))
             {
                 var result = SyncLink(sourceRelative, targetRelative, dryRun);
@@ -130,6 +171,13 @@ public sealed class PlatformMirrorService
                 + "or rename a hand-written file, then sync again.");
         }
 
+        if (itemConflicts.Count > 0)
+        {
+            lines.Add("\nYour own items win: rename yours, or deselect the .ai/ item with the same name, "
+                + "if you want the .ai/ one.");
+            conflicts.AddRange(itemConflicts);
+        }
+
         lines.Add($"\n{changed} item(s) {(dryRun ? "would be " : string.Empty)}changed.");
         return new MirrorReport(changed, lines, removed, conflicts);
     }
@@ -154,8 +202,7 @@ public sealed class PlatformMirrorService
             // A real directory holding files is a second copy of the canonical source.
             // Never delete it; report it so the duplicate gets merged by hand.
             if (!PathOps.IsLink(target)
-                && Directory.Exists(target)
-                && Directory.EnumerateFileSystemEntries(target).Any())
+                && (File.Exists(target) || Directory.EnumerateFileSystemEntries(target).Any()))
             {
                 return "CONFLICT";
             }

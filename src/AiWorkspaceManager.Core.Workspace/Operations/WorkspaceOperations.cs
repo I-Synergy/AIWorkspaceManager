@@ -606,8 +606,8 @@ public sealed class WorkspaceOperations
                 _ = setup.InstallScaffold(plan.TemplateRoot);
             }
 
-            _ = setup.EnsureGitignore();
             mirror = new PlatformMirrorService(queries.Paths).Sync(plan.Manifest);
+            _ = setup.EnsureGitignore();
             _ = new InstructionDocumentService(queries).Update(plan.Manifest.Root);
         }
 
@@ -1051,9 +1051,11 @@ public sealed class WorkspaceOperations
             var sourceRoot = queries.Sources.TemplateRoot(plan.Manifest);
             _ = setup.InstallTooling(sourceRoot, overwrite: true, SourceCatalog.SourceRef(plan.Manifest));
             agentLines.AddRange(AgentConfigPayload.From(setup.InstallAgentConfig(plan.Manifest.Root)).Lines());
-            _ = setup.EnsureGitignore();
-            _ = new PlatformMirrorService(queries.Paths).Sync(plan.Manifest);
         }
+
+        // Also without tooling: an item linked as a hardlink or copy has to follow its updated source.
+        _ = new PlatformMirrorService(queries.Paths).Sync(plan.Manifest);
+        _ = setup.EnsureGitignore();
 
         _ = new InstructionDocumentService(queries).Update(plan.Manifest.Root);
 

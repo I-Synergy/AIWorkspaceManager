@@ -178,6 +178,31 @@ content, and disabling one removes only its links and generated instructions
 (never real project files or `.github/workflows`). The client descriptions in
 Settings list what each client gets on disk.
 
+### Your own skills and agents
+
+A repository can keep its own committed skills or agents in a client folder, such
+as `.claude/skills/my-skill/`. When a client's skills or agents folder is a real
+directory with content, the extension does not replace it with a folder link. It
+links each item from `.ai/skills` or `.ai/agents` next to your files:
+
+- Your files are never moved, overwritten or removed.
+- When your item has the same name as an `.ai/` item, yours wins. Only that item is
+  reported as a conflict; the others are linked.
+- Removing an item, or disabling the client, removes only the extension's links,
+  including broken ones. Links you made yourself stay, unless one points at the
+  `.ai/` item of the same name, which is exactly what the extension creates.
+- `.gitignore` lists only the linked items, in a generated block, so new files of
+  your own still show up in `git status`. A folder line the extension added earlier
+  is removed; lines you wrote yourself are kept.
+
+An agent is a single file. On Windows without permission to create symlinks it is
+hardlinked or copied, and recorded in `.ai/tmp/platform-links.json` so a later sync
+still recognises it.
+
+A folder that is absent, empty or already a link gets one link for the whole
+folder, as before. A project that still runs `sync-platforms.py` from a hook
+reports a conflict for a mixed folder until that script follows the same rules.
+
 ### Settings files are merged
 
 Setup never overwrites a project's `.vscode/settings.json`, `.vscode/tasks.json`
@@ -206,7 +231,9 @@ appears in the setup toast, in the Settings **Report** block, and in the output 
 ### Sync conflicts
 
 Sync reports `CONFLICT` and exits non-zero when an adapter or generated path holds real
-content: a real directory where a link belongs, a hand-written file where a generated
+content: an item of your own with the same name as an `.ai/` item (see
+[Your own skills and agents](#your-own-skills-and-agents)), a real directory where an
+instructions or prompts link belongs, a hand-written file where a generated
 rule belongs, or real content at a retired path (`.claude/instructions`, or a prompt
 adapter while `.ai/prompts` is empty). Nothing there is deleted. The Settings **Report**
 block lists the generated rules and the retired links it changed or found.
