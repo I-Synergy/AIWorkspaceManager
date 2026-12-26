@@ -148,7 +148,7 @@
     "compile": "tsc -p . --noEmit",
     "watch": "node esbuild.js --watch",
     "dev": "node esbuild.js && node tools/dev-server.mjs",
-    "test": "tsc -p tsconfig.test.json && node --test tests/logic.test.js tests/core-params.test.js tests/core-client.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test tests/logic.test.js tests/core-params.test.js tests/core-client.test.js tests/release-needed.test.mjs",
     "package": "npm run build && npx --yes --ignore-scripts @vscode/vsce package --no-dependencies --out releases/",
     "sync-tooling": "node scripts/sync-tooling.mjs",
     "build:core": "dotnet publish src/AiWorkspaceManager.Core/AiWorkspaceManager.Core.csproj -c Release -o dist/core",

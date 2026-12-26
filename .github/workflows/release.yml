@@ -1,9 +1,9 @@
-# Release versioning and publishing on every push to main.
+# Release versioning and publishing on a push to main that changes the published extension.
 #
 # Versions are never bumped by hand. Each release derives its version from the
 # UTC build time in the form YYYY.1MMdd.1HHmm:
-#   1. derive the build number (or accept one via workflow_dispatch),
-#   2. stop when the tag already exists,
+#   1. stop when nothing in the extension changed since the last release (scripts/release-needed.mjs),
+#   2. derive the build number (or accept one via workflow_dispatch) and stop when the tag already exists,
 #   3. set the derived version in package.json for this run only,
 #   4. build, test and package the .vsix,
 #   5. publish it to the VS Code Marketplace and Open VSX,
@@ -34,6 +34,19 @@ concurrency:
   group: release-main
   cancel-in-progress: false
 
+# What is published: edit this list. Only a change to one of these files, to an npm package that is part of the extension or
+# to a NuGet package used under src/ publishes a new version. Documents, tests, workflows and development packages do not.
+env:
+  SHIPPED_PATHS: |
+    src/**
+    images/**
+    tooling/**
+    esbuild.js
+    .vscodeignore
+    Directory.Build.props
+    !**/*.md
+    !images/social-preview.png
+
 jobs:
   # Open VSX trusted publishing binds the OIDC ID token to the repository, the
   # workflow filename and the environment. The publisher registration on
@@ -58,6 +71,11 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: lts/*
+
+      # Compared with the last release, so a change that was skipped before still counts. A run started by hand always publishes.
+      - name: Check what changed for users
+        id: content
+        run: node scripts/release-needed.mjs
 
       # The SDK version is declared once, in global.json; setup-dotnet installs exactly that
       # (`rollForward: disable`). That SDK's runtime runs the net11.0 tests, so no separate
@@ -87,6 +105,7 @@ jobs:
 
       - name: Skip when the tag already exists
         id: gate
+        if: github.event_name == 'workflow_dispatch' || steps.content.outputs.needed == 'true'
         shell: bash
         run: |
           if git ls-remote --exit-code --tags origin "refs/tags/${{ steps.build.outputs.build_number }}" >/dev/null 2>&1; then

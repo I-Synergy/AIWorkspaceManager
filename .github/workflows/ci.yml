@@ -1,10 +1,31 @@
 name: CI
 
+# What starts a build: edit the list under "paths". Only a change to one of these files builds and tests. "**" crosses
+# folders, and a line with "!" takes files out again. Everything else is skipped. A pull request is
+# reported when a project uses a file that is not in this list. Start CI by hand on a branch to try out a workflow.
 on:
   push:
     branches: [main]
+    paths: &what-starts-a-build
+      - 'src/**'
+      - 'tests/**'
+      - 'tools/**' # the development server
+      - 'tooling/**' # shipped in the extension
+      - 'scripts/**' # part of the build
+      - 'images/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'esbuild.js'
+      - '.vscodeignore' # decides what is in the extension
+      - '*.slnx'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - '!**/*.md'
   pull_request:
     branches: [main]
+    paths: *what-starts-a-build
   workflow_dispatch:
     inputs:
       build_number:
@@ -17,7 +38,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   build:
