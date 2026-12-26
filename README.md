@@ -381,7 +381,7 @@ src/AiWorkspaceManager.*/                C# sidecar: Common, Catalog, Workspace,
 tests/                                   C# test projects (MSTest), shared fixtures and the Node logic tests
 tools/                                   dev harness: index.html, mock-api.js, dev-server.mjs, fixtures
 tooling/                                 committed vocabulary snapshot the VSIX installs
-scripts/                                 sync-tooling (build-time snapshot)
+scripts/                                 sync-tooling (build-time snapshot), release-needed (publish or not)
 ```
 
 `src/AiWorkspaceManager.VSCode.Webview/logic.ts` holds all parsing, filtering,
@@ -401,8 +401,12 @@ leaked `node_modules` cannot slip through.
 
 ## Publishing
 
-Releases are automatic. Every push to `main` runs the `Release` workflow
-(`.github/workflows/release.yml`), which gets a version from its UTC build
+Releases are automatic. A push to `main` runs the `Release` workflow
+(`.github/workflows/release.yml`). It publishes only when something users install
+changed since the last release: a file in its `SHIPPED_PATHS` list, an npm package in
+the bundle or a NuGet package of the sidecar. Documents, tests, workflows and
+development packages wait for the next real release (`scripts/release-needed.mjs`).
+The workflow gets a version from its UTC build
 number, so there is no version bump, changelog commit or release branch:
 
 1. It derives `YYYY.1MMdd.1HHmm` (for example `2026.11030.11435`).
@@ -412,7 +416,8 @@ number, so there is no version bump, changelog commit or release branch:
    Open VSX, tags the build number (without a `v` prefix) and creates a GitHub
    Release with generated notes and the `.vsix`.
 
-Pull requests run the build and tests from CI but never publish. To publish a
+Pull requests run the build and tests from CI but never publish. What starts a build
+is the `paths` list at the top of `.github/workflows/ci.yml`. To publish a
 specific build manually, run **Actions → Release → Run workflow** and optionally
 enter a build number. An existing tag is reported and skipped, so re-running a
 workflow does not republish a version.
